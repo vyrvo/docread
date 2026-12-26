@@ -1,8 +1,8 @@
 {
   "name": "docread",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "DocRead oleh Vyrvo: membaca takwim, orientasi dan transisi daripada PDF, Word dan Excel tanpa AI",
+  "description": "DocRead oleh Vyrvo: membaca takwim, orientasi, transisi dan jadual waktu daripada PDF, Word dan Excel tanpa AI",
   "main": "docread.js",
   "scripts": { "test": "node --test" }
 }

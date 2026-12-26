@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DocRead oleh Vyrvo</title>
-<meta name="description" content="DocRead membaca takwim, orientasi dan transisi daripada PDF, Word dan Excel tanpa AI.">
+<meta name="description" content="DocRead membaca takwim, orientasi, transisi dan jadual waktu daripada PDF, Word dan Excel tanpa AI.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0c1026);--ink:light-dark(#111633,#eef0fb);--lembut:light-dark(#565c78,#a9afcc);--garis:light-dark(#dcdfeb,#2a315c);--medan:light-dark(#f5f6fa,#161c40);--ungu:light-dark(#5a37f0,#a897ff);--amaran:light-dark(#fff1cf,#3d3110)}
@@ -30,10 +30,10 @@ button[aria-pressed=true]{background:var(--ungu);color:var(--bg);border-color:va
 </style>
 <header id="atas" class="jalur">
   <div><svg width="44" height="44" viewBox="0 0 120 120" role="img" aria-label="Vyrvo" style="display:block"><rect width="120" height="120" rx="28" fill="#1E2550"/><path d="M30 40 60 88" fill="none" stroke="#9F8CFF" stroke-width="13" stroke-linecap="round"/><path d="M60 88 92 30M78 37 92 30 94 46" fill="none" stroke="#2ED3A2" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg><b class="jenama">docread</b></div>
-  <h1>Baca takwim, orientasi dan transisi</h1>
+  <h1>Baca takwim, orientasi, transisi dan jadual waktu</h1>
   <p>Tiada AI dan tiada token. Fail dibaca dalam pelayar ini dan tidak dihantar ke mana-mana.</p>
   <label id="zon"><input type="file" id="fail" accept=".pdf,.docx,.xlsx,.csv,.txt"><b>Pilih atau lepaskan fail di sini</b><span>PDF, Word (.docx) atau Excel (.xlsx)</span></label>
-  <div class="deret" id="contoh"><span>Contoh:</span><button type="button" data-c="takwim">Takwim</button><button type="button" data-c="orientasi">Orientasi</button><button type="button" data-c="transisi">Transisi</button></div>
+  <div class="deret" id="contoh"><span>Contoh:</span><button type="button" data-c="takwim">Takwim</button><button type="button" data-c="orientasi">Orientasi</button><button type="button" data-c="transisi">Transisi</button><button type="button" data-c="jadual">Jadual waktu</button></div>
   <details><summary>Atau tampal teks</summary><textarea id="tampal" aria-label="Teks dokumen" placeholder="4 Januari 2027 | Hari pertama persekolahan"></textarea><button type="button" id="bTampal">Baca teks</button></details>
 </header>
 <style>
@@ -44,16 +44,17 @@ button[aria-pressed=true]{background:var(--ungu);color:var(--bg);border-color:va
 #senarai textarea{display:block;resize:vertical;field-sizing:content;min-height:44px}
 .tk{display:grid;grid-template-columns:150px 150px minmax(0,1fr) 124px 44px;gap:8px;padding:8px 0;border-top:1px solid var(--garis)}
 .akt{display:grid;grid-template-columns:136px 136px minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,.7fr) 44px;gap:8px;padding:8px 0;border-top:1px solid var(--garis)}
+.jw{display:grid;grid-template-columns:116px 136px 136px minmax(0,1.2fr) minmax(0,.9fr) minmax(0,1.2fr) 44px;gap:8px;padding:8px 0;border-top:1px solid var(--garis)}
 .kep{color:var(--lembut);font-size:14px;border:0;padding-bottom:2px}
 .x{padding:0;border-color:transparent;background:transparent;color:var(--lembut);font-size:20px}
 .hari{margin:26px 0 6px;font-size:19px}.hari small{font-weight:400;font-size:15px;color:var(--lembut)}
 #tinggal{background:var(--amaran);border-radius:12px;padding:14px 18px;margin-top:24px}#tinggal ul{margin:6px 0 0;padding-left:20px}#tinggal li{overflow-wrap:anywhere}
 #mentah pre{overflow:auto;max-height:340px;background:var(--medan);padding:14px;border-radius:10px;font-size:13px}#mentah{margin-top:24px}
-@media(max-width:760px){.kep{display:none}.tk{grid-template-columns:1fr 1fr 44px;padding:14px 0}.tk>:nth-child(3){grid-column:1/-1;grid-row:1}.tk>:nth-child(4){grid-column:1/3}.akt{grid-template-columns:1fr 1fr 44px;padding:14px 0}.akt>:nth-child(n+3):nth-child(-n+5){grid-column:1/-1}.akt>:last-child{grid-column:3;grid-row:1}#tolak{margin-left:0}}
+@media(max-width:760px){.kep{display:none}.tk{grid-template-columns:1fr 1fr 44px;padding:14px 0}.tk>:nth-child(3){grid-column:1/-1;grid-row:1}.tk>:nth-child(4){grid-column:1/3}.akt{grid-template-columns:1fr 1fr 44px;padding:14px 0}.akt>:nth-child(n+3):nth-child(-n+5){grid-column:1/-1}.akt>:last-child{grid-column:3;grid-row:1}.jw{grid-template-columns:1fr 1fr 44px;padding:14px 0}.jw>:first-child{grid-column:1/3}.jw>:last-child{grid-column:3;grid-row:1}.jw>:nth-child(2){grid-column:1}.jw>:nth-child(4){grid-column:1}.jw>:nth-child(5){grid-column:2}.jw>:nth-child(6){grid-column:1/3}#tolak{margin-left:0}}
 </style>
 <main id="hasil" class="jalur">
   <h2 id="tajuk" aria-live="polite">Memuatkan pembaca…</h2><p id="ket"></p>
-  <div class="deret" id="kawal" hidden><button type="button" id="jT" aria-pressed="false">Takwim</button><button type="button" id="jR" aria-pressed="false">Aktiviti harian</button><label>Tahun <input id="tahun" type="number" min="2025" max="2040" value="2027"></label><span id="tolak" class="deret"><button type="button" id="tambah">Tambah baris</button><button type="button" id="salin">Salin untuk Excel</button></span></div>
+  <div class="deret" id="kawal" hidden><button type="button" id="jT" aria-pressed="false">Takwim</button><button type="button" id="jR" aria-pressed="false">Aktiviti harian</button><button type="button" id="jJ" aria-pressed="false">Jadual waktu</button><label id="lTahun">Tahun <input id="tahun" type="number" min="2025" max="2040" value="2027"></label><span id="tolak" class="deret"><button type="button" id="tambah">Tambah baris</button><button type="button" id="salin">Salin untuk Excel</button></span></div>
   <div id="senarai"></div>
   <div id="tinggal" hidden></div>
   <details id="mentah" hidden><summary>Lihat teks asal yang dibaca</summary><pre></pre></details>
@@ -90,22 +91,33 @@ MINGGU 1 (4 - 8 Januari 2027)
 MASA | ISNIN | SELASA | RABU | KHAMIS | JUMAAT
 7.30 - 8.00 | Rutin kelas | Rutin kelas | Rutin kelas | Rutin kelas | Rutin kelas
 8.00 - 9.00 | Kenali diri dan rakan | Kenali kelas | Lawatan kantin | Bercerita | Kita serupa
-9.00 - 9.30 | Lagu huruf | Doh huruf | Padanan huruf | Huruf awal | Ayat mudah`};
+9.00 - 9.30 | Lagu huruf | Doh huruf | Padanan huruf | Huruf awal | Ayat mudah`,
+jadual: `JADUAL WAKTU GURU
+NAMA GURU: CIKGU CONTOH
+HARI | 7.00-7.30 | 7.30-8.00 | 8.00-8.30 | 8.30-9.00 | 9.00-9.30
+ISNIN | MT 2B | MT 2B | | SN 4A | SN 4A
+SELASA | | MT 6C | MT 6C | | BM 1A
+RABU | PJ 5B | | MT 2B | MT 2B |
+KHAMIS | SN 4A | | | MT 6C | MT 6C
+JUMAAT | | PSV 3C | PSV 3C | | `};
 const NJ = { ujian: "Ujian", cuti: "Cuti", program: "Program" }, HARI = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
-let D = { nama: "", baris: [], jenis: "takwim", takwim: [], rancangan: [], tT: [], tR: [] };
-const isiD = (nama, baris, jenis) => { const th = +$("tahun").value || 2027, t = DocRead.takwim(baris, th), r = DocRead.rancangan(baris, th);
-  D = { nama, baris, jenis: jenis || DocRead.teka(baris, th), takwim: [...t], rancangan: [...r], tT: t.tinggal, tR: r.tinggal }; papar(); };
-const ralat = (t, k) => { D = { nama: "", baris: [], jenis: "takwim", takwim: [], rancangan: [], tT: [], tR: [] }; $("senarai").innerHTML = ""; $("kawal").hidden = $("tinggal").hidden = $("mentah").hidden = true; $("tajuk").textContent = t; $("ket").textContent = k || ""; };
+const KOSONG = { nama: "", baris: [], jenis: "takwim", takwim: [], rancangan: [], jadual: [], tinggal: {} };
+let D = structuredClone(KOSONG);
+const isiD = (nama, baris, jenis) => { const th = +$("tahun").value || 2027, h = { takwim: DocRead.takwim(baris, th), rancangan: DocRead.rancangan(baris, th), jadual: DocRead.jadual(baris) };
+  D = { nama, baris, jenis: jenis || DocRead.teka(baris, th), tinggal: Object.fromEntries(Object.entries(h).map(([k, v]) => [k, v.tinggal])), ...Object.fromEntries(Object.entries(h).map(([k, v]) => [k, [...v]])) }; papar(); };
+const ralat = (t, k) => { D = structuredClone(KOSONG); $("senarai").innerHTML = ""; $("kawal").hidden = $("tinggal").hidden = $("mentah").hidden = true; $("tajuk").textContent = t; $("ket").textContent = k || ""; };
 function kepala() { const n = D.rancangan.reduce((s, h) => s + h.aktiviti.length, 0);
-  $("tajuk").textContent = D.jenis === "takwim" ? `${D.takwim.length} tarikh ditemui` : `${n} aktiviti dalam ${D.rancangan.length} hari`;
+  $("tajuk").textContent = D.jenis === "takwim" ? `${D.takwim.length} tarikh ditemui` : D.jenis === "jadual" ? `${D.jadual.length} waktu mengajar ditemui` : `${n} aktiviti dalam ${D.rancangan.length} hari`;
   $("ket").textContent = `${D.nama}. Semak dan betulkan terus dalam petak.`; }
 function papar() {
-  kepala(); $("kawal").hidden = false; $("jT").setAttribute("aria-pressed", D.jenis === "takwim"); $("jR").setAttribute("aria-pressed", D.jenis !== "takwim");
+  kepala(); $("kawal").hidden = false; $("jT").setAttribute("aria-pressed", D.jenis === "takwim"); $("jR").setAttribute("aria-pressed", D.jenis === "rancangan"); $("jJ").setAttribute("aria-pressed", D.jenis === "jadual"); $("lTahun").hidden = D.jenis === "jadual";
   const m = (l, v, a, t = "text") => `<input type="${t}" aria-label="${l}" value="${esc(v)}" ${a}>`, x = (a) => `<button type="button" class="x" aria-label="Buang baris" ${a}>×</button>`;
-  $("senarai").innerHTML = D.jenis === "takwim"
+  $("senarai").innerHTML = D.jenis === "jadual"
+    ? (D.jadual.length ? `<div class="jw kep"><span>Hari</span><span>Mula</span><span>Tamat</span><span>Subjek</span><span>Kelas</span><span>Guru</span><span></span></div>` : "<p>Tiada jadual waktu dikenal pasti. Jadual perlu ada hari dan masa dalam jadual bergaris atau berlajur.</p>") + D.jadual.map((e, i) => { const d = (k) => `data-i="${i}" data-k="${k}"`; return `<div class="jw"><select aria-label="Hari" ${d("hari")}>${HARI.map((n, k) => `<option value="${k}" ${k === +e.hari ? "selected" : ""}>${n}</option>`).join("")}</select>${m("Mula", e.mula, d("mula"), "time")}${m("Tamat", e.tamat, d("tamat"), "time")}${m("Subjek", e.subjek, d("subjek"))}${m("Kelas", e.kelas, d("kelas"))}${m("Guru", e.guru, d("guru"))}${x(`data-b="${i}"`)}</div>`; }).join("")
+    : D.jenis === "takwim"
     ? (D.takwim.length ? `<div class="tk kep"><span>Dari</span><span>Hingga</span><span>Perkara</span><span>Jenis</span><span></span></div>` : "<p>Tiada tarikh dikenal pasti. Cuba Aktiviti harian, atau lihat teks asal di bawah.</p>") + D.takwim.map((e, i) => `<div class="tk">${m("Dari", e.dari, `data-i="${i}" data-k="dari"`, "date")}${m("Hingga", e.hingga, `data-i="${i}" data-k="hingga"`, "date")}<textarea rows="1" aria-label="Perkara" data-i="${i}" data-k="nama">${esc(e.nama)}</textarea><select aria-label="Jenis" data-i="${i}" data-k="jenis">${Object.entries(NJ).map(([k, l]) => `<option value="${k}" ${k === e.jenis ? "selected" : ""}>${l}</option>`).join("")}</select>${x(`data-b="${i}"`)}</div>`).join("")
     : (D.rancangan.length ? "" : "<p>Tiada aktiviti harian dikenal pasti. Cuba Takwim, atau lihat teks asal di bawah.</p>") + D.rancangan.map((h, i) => `<h3 class="hari">Hari ${esc(h.hari_ke)} <small>${h.tarikh ? `${HARI[new Date(h.tarikh + "T00:00:00").getDay()]}, ${h.tarikh.split("-").reverse().map(Number).join("/")}` : "tiada tarikh"}${h.fasa ? ` · ${esc(h.fasa)}` : ""}</small></h3><div class="akt kep"><span>Mula</span><span>Tamat</span><span>Aktiviti</span><span>Huraian</span><span>Catatan</span><span></span></div>${h.aktiviti.map((a, j) => { const d = (k) => `data-i="${i}" data-j="${j}" data-k="${k}"`; return `<div class="akt">${m("Mula", a.mula, d("mula"), "time")}${m("Tamat", a.tamat, d("tamat"), "time")}${["tajuk", "huraian", "catatan"].map((k) => `<textarea rows="1" aria-label="${k}" ${d(k)}>${esc(a[k])}</textarea>`).join("")}${x(`data-b="${i}" data-j="${j}"`)}</div>`; }).join("")}`).join("");
-  const t = D.jenis === "takwim" ? D.tT : D.tR; $("tinggal").hidden = !t.length;
+  const t = D.tinggal[D.jenis] || []; $("tinggal").hidden = !t.length;
   $("tinggal").innerHTML = `<b>${t.length} baris tidak dapat difahami</b>. Tambah sendiri jika perlu:<ul>${t.slice(0, 40).map((s) => `<li>${esc(s.slice(0, 220))}</li>`).join("")}</ul>`;
   $("mentah").hidden = false; $("mentah").querySelector("pre").textContent = D.baris.map((r) => r.map((c) => c.replace(/\n/g, " / ")).join("  |  ")).join("\n");
 }
@@ -118,14 +130,14 @@ $("fail").onchange = (e) => { baca(e.target.files[0]); e.target.value = ""; };
 for (const n of ["dragover", "dragleave", "drop"]) $("zon").addEventListener(n, (e) => { e.preventDefault(); $("zon").classList.toggle("atas", n === "dragover"); if (n === "drop") baca(e.dataTransfer.files[0]); });
 $("contoh").onclick = (e) => { const c = e.target.dataset.c; if (c) isiD(`Contoh ${c}`, DocRead.dariTeks(CONTOH[c])); };
 $("bTampal").onclick = () => $("tampal").value.trim() && isiD("Teks ditampal", DocRead.dariTeks($("tampal").value));
-$("jT").onclick = () => { D.jenis = "takwim"; papar(); }; $("jR").onclick = () => { D.jenis = "rancangan"; papar(); };
+$("jT").onclick = () => { D.jenis = "takwim"; papar(); }; $("jR").onclick = () => { D.jenis = "rancangan"; papar(); }; $("jJ").onclick = () => { D.jenis = "jadual"; papar(); };
 $("tahun").onchange = () => D.baris.length && isiD(D.nama, D.baris, D.jenis);
-$("senarai").addEventListener("input", (e) => { const { i, j, k } = e.target.dataset; if (k) (j == null ? D.takwim[i] : D.rancangan[i].aktiviti[j])[k] = e.target.value; });
-$("senarai").addEventListener("click", (e) => { const { b, j } = e.target.dataset; if (b == null) return; j == null ? D.takwim.splice(b, 1) : D.rancangan[b].aktiviti.splice(j, 1); papar(); });
-$("tambah").onclick = () => { if (D.jenis === "takwim") D.takwim.push({ nama: "", dari: "", hingga: "", jenis: "program" });
+$("senarai").addEventListener("input", (e) => { const { i, j, k } = e.target.dataset; if (k) (j == null ? D[D.jenis][i] : D.rancangan[i].aktiviti[j])[k] = e.target.value; });
+$("senarai").addEventListener("click", (e) => { const { b, j } = e.target.dataset; if (b == null) return; j == null ? D[D.jenis].splice(b, 1) : D.rancangan[b].aktiviti.splice(j, 1); papar(); });
+$("tambah").onclick = () => { if (D.jenis === "jadual") D.jadual.push({ hari: 1, mula: "", tamat: "", subjek: "", kelas: "", guru: "", catatan: "" }); else if (D.jenis === "takwim") D.takwim.push({ nama: "", dari: "", hingga: "", jenis: "program" });
   else { if (!D.rancangan.length) D.rancangan.push({ hari_ke: 1, tarikh: "", fasa: "", aktiviti: [] }); D.rancangan.at(-1).aktiviti.push({ mula: "", tamat: "", tajuk: "", huraian: "", catatan: "" }); } papar(); $("senarai").lastElementChild.querySelector("input")?.focus(); };
 $("salin").onclick = async () => { const s = (v) => String(v || "").replace(/\s+/g, " ");
-  const t = D.jenis === "takwim" ? [["Dari", "Hingga", "Perkara", "Jenis"], ...D.takwim.map((e) => [e.dari, e.hingga, e.nama, NJ[e.jenis]])] : [["Hari", "Tarikh", "Mula", "Tamat", "Aktiviti", "Huraian", "Catatan"], ...D.rancangan.flatMap((h) => h.aktiviti.map((a) => [h.hari_ke, h.tarikh, a.mula, a.tamat, a.tajuk, a.huraian, a.catatan]))];
+  const t = D.jenis === "jadual" ? [["Hari", "Mula", "Tamat", "Subjek", "Kelas", "Guru", "Catatan"], ...D.jadual.map((e) => [HARI[e.hari], e.mula, e.tamat, e.subjek, e.kelas, e.guru, e.catatan])] : D.jenis === "takwim" ? [["Dari", "Hingga", "Perkara", "Jenis"], ...D.takwim.map((e) => [e.dari, e.hingga, e.nama, NJ[e.jenis]])] : [["Hari", "Tarikh", "Mula", "Tamat", "Aktiviti", "Huraian", "Catatan"], ...D.rancangan.flatMap((h) => h.aktiviti.map((a) => [h.hari_ke, h.tarikh, a.mula, a.tamat, a.tajuk, a.huraian, a.catatan]))];
   let l = "Disalin"; try { await navigator.clipboard.writeText(t.map((r) => r.map(s).join("\t")).join("\n")); } catch { l = "Gagal menyalin"; } $("salin").textContent = l; setTimeout(() => ($("salin").textContent = "Salin untuk Excel"), 1800); };
 isiD("Contoh orientasi", DocRead.dariTeks(CONTOH.orientasi));
 
