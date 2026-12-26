@@ -65,3 +65,36 @@ MASA | ISNIN | SELASA | RABU | KHAMIS | JUMAAT
   assert.equal(r[9].fasa, "Fasa Penyesuaian");
   assert.equal(r[9].aktiviti[0].tajuk, "Bermain");
 });
+
+test("jadual: hari × masa, waktu bersambung digabung", () => {
+  const b = baris(`JADUAL WAKTU GURU
+NAMA GURU: CIKGU CONTOH
+HARI | 7.00-7.30 | 7.30-8.00 | 8.00-8.30 | 8.30-9.00
+ISNIN | MT 2B | MT 2B | REHAT | SN (4 Bestari)
+SELASA | | | REHAT | BM/1A`), j = D.jadual(b);
+  assert.deepEqual(j.map((x) => [x.hari, x.mula, x.tamat, x.subjek, x.kelas]), [[1, "07:00", "08:00", "MT", "2B"], [1, "08:30", "09:00", "SN", "4 Bestari"], [2, "08:30", "09:00", "BM", "1A"]]);
+  assert.equal(j[0].guru, "CIKGU CONTOH");
+  assert.equal(D.teka(b, 2027), "jadual");
+});
+
+test("jadual: sel bercantum mengambil dua waktu", () => {
+  const s = ["ISNIN", "MT\n2B", "", "SN\n4A"]; s.lebar = { 1: 2 };
+  const j = D.jadual([["HARI", "7.00-7.30", "7.30-8.00", "8.00-8.30", "8.30-9.00"], s]);
+  assert.deepEqual(j.map((x) => [x.mula, x.tamat]), [["07:00", "08:00"], ["08:00", "08:30"]]);
+});
+
+test("jadual: kelas, masa × hari", () => {
+  const j = D.jadual(baris(`JADUAL WAKTU KELAS 1 AMANAH
+MASA | ISNIN | SELASA | RABU
+7.00 - 7.30 | BM | MT | BI
+7.30 - 8.00 | BM | SN | PJ`));
+  assert.equal(j.length, 5);
+  assert.deepEqual([j[0].mula, j[0].tamat, j[0].kelas], ["07:00", "08:00", "1 AMANAH"]);
+});
+
+test("teka: program transisi bukan jadual waktu", () => {
+  assert.equal(D.teka(baris(`PROGRAM TRANSISI TAHUN 1
+MINGGU 1 (4 - 8 Januari 2027)
+MASA | ISNIN | SELASA | RABU
+8.00 - 9.00 | Kenali diri | Kenali kelas | Lawatan kantin`), 2027), "rancangan");
+});

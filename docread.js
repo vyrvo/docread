@@ -1,9 +1,10 @@
-/* DocRead oleh Vyrvo — pembaca dokumen tanpa AI (takwim, orientasi, transisi)
+/* DocRead oleh Vyrvo — pembaca dokumen tanpa AI (takwim, orientasi, transisi, jadual waktu)
  * Semua berjalan dalam pelayar. Dokumen tidak dihantar ke mana-mana dan tiada token digunakan.
  * Perlu (dimuat dahulu): pdfjsLib 3.11, JSZip 3.10
  *
  * DocRead.fail(File)            -> { baris: [[sel, ...], ...], imbasan: bool }
  * DocRead.takwim(baris, tahun)  -> [{ nama, dari, hingga, jenis }]            jenis: ujian | cuti | program
+ * DocRead.jadual(baris)          -> [{ hari, mula, tamat, subjek, kelas, guru, catatan }]   hari: 0 = Ahad ... 6 = Sabtu
  * DocRead.rancangan(baris, th)  -> [{ hari_ke, tarikh, fasa, aktiviti: [{ mula, tamat, tajuk, huraian, catatan }] }]
  *   (bentuk rancangan sama dengan sekolah.minggu_pertama.rancangan[k].hari dalam Vyrvo RPH)
  */
@@ -22,19 +23,20 @@ globalThis.DocRead = (() => {
     const teksP = (p) => { let t = ""; for (const n of p.getElementsByTagName("*")) {
       if (n.localName === "t") t += n.textContent; else if (n.localName === "br") t += "\n"; else if (n.localName === "tab") t += " "; } return t; };
     const baris = [];
+    // baris.lebar[i] = bilangan lajur yang diduduki sel i (sel bercantum mendatar)
     const jalan = (akar) => { for (const el of akar.children) {
       if (el.localName === "p") { const t = kemas(teksP(el)); if (t) baris.push([t]); }
       else if (el.localName === "sdt") { const c = anak(el, "sdtContent")[0]; if (c) jalan(c); }
       else if (el.localName === "tbl") {
         const atas = {}; // sel bercantum menegak: ulang nilai di atas
-        for (const tr of anak(el, "tr")) { const sel = []; let k = 0;
+        for (const tr of anak(el, "tr")) { const sel = [], lb = {}; let k = 0;
           for (const tc of anak(tr, "tc")) {
             const pr = anak(tc, "tcPr")[0], span = pr && anak(pr, "gridSpan")[0], vm = pr && anak(pr, "vMerge")[0];
             const lebar = span ? +(span.getAttribute("w:val") || 1) : 1;
             let t = kemas([...tc.getElementsByTagName("*")].filter((n) => n.localName === "p").map(teksP).join("\n"));
             if (vm && vm.getAttribute("w:val") !== "restart") t = atas[k] || ""; else atas[k] = vm ? t : "";
-            sel.push(t); for (let i = 1; i < lebar; i++) sel.push(""); k += lebar; }
-          if (sel.some(Boolean)) baris.push(sel); }
+            if (lebar > 1) lb[sel.length] = lebar; sel.push(t); for (let i = 1; i < lebar; i++) sel.push(""); k += lebar; }
+          sel.lebar = lb; if (sel.some(Boolean)) baris.push(sel); }
       } } };
     jalan(doc.getElementsByTagName("*")[0].children[0].localName === "body" ? doc.documentElement.children[0] : [...doc.documentElement.children].find((x) => x.localName === "body"));
     return baris;
@@ -54,7 +56,7 @@ globalThis.DocRead = (() => {
     const lajur = (r) => { let n = 0; for (const c of r.replace(/\d/g, "")) n = n * 26 + c.charCodeAt(0) - 64; return n - 1; };
     const helaian = Object.keys(zip.files).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a, b) => a.match(/\d+/)[0] - b.match(/\d+/)[0]);
     const baris = [];
-    for (const h of helaian) { const d = await xml(h), grid = {};
+    for (const h of helaian) { const d = await xml(h), grid = {}, cantum = {};
       for (const c of tag(d, "c")) { const ref = c.getAttribute("r"); if (!ref) continue;
         const t = c.getAttribute("t"), v = tag(c, "v")[0]?.textContent; let nilai = "";
         if (t === "s") nilai = ss[+v] || ""; else if (t === "inlineStr") nilai = tag(c, "t").map((x) => x.textContent).join("");
@@ -64,9 +66,10 @@ globalThis.DocRead = (() => {
           else nilai = v; }
         (grid[+ref.replace(/\D/g, "")] ||= [])[lajur(ref)] = kemas(nilai); }
       for (const m of tag(d, "mergeCell")) { const [a, b] = m.getAttribute("ref").split(":"); if (!b) continue;
-        const r1 = +a.replace(/\D/g, ""), r2 = +b.replace(/\D/g, ""), k = lajur(a), n = grid[r1]?.[k];
+        const r1 = +a.replace(/\D/g, ""), r2 = +b.replace(/\D/g, ""), k = lajur(a), n = grid[r1]?.[k], kb = lajur(b);
+        if (kb > k) for (let r = r1; r <= Math.min(r2, r1 + 60); r++) (cantum[r] ||= {})[k] = kb - k + 1;
         if (n && r2 - r1 < 60) for (let r = r1 + 1; r <= r2; r++) if (grid[r]) grid[r][k] ||= n; }
-      Object.keys(grid).map(Number).sort((a, b) => a - b).forEach((r) => { const s = Array.from(grid[r], (x) => x || ""); if (s.some(Boolean)) baris.push(s); }); }
+      Object.keys(grid).map(Number).sort((a, b) => a - b).forEach((r) => { const s = Array.from(grid[r], (x) => x || ""); s.lebar = cantum[r] || {}; if (s.some(Boolean)) baris.push(s); }); }
     return baris;
   }
 
@@ -134,14 +137,14 @@ globalThis.DocRead = (() => {
           guna.add(idx); const kol = xs.findIndex((x) => Math.abs(x - l) <= 3.5), k = `${Math.round(a / 2)}|${kol}`;
           const jir = [...petak.values()].find((p) => Math.abs(p.a - a) < 3 && p.kol === kol); (jir || petak.set(k, { a, b, r, kol, i: [] }).get(k)).i.push(it); });
         const sel = [...petak.values()], ys = kelompok(sel.map((s) => s.a));
-        ys.forEach((y) => { const r = []; sel.forEach((s) => { const sama = Math.abs(s.a - y) <= 3; if (sama || (s.a < y && s.b > y + 4)) r[s.kol] = kemas(teksItem(s.i, s.r)); });
-          blok.push({ y, r: [Array.from({ length: xs.length - 1 }, (_, i) => r[i] || "")] }); });
+        ys.forEach((y) => { const r = [], lb = {}; sel.forEach((s) => { const sama = Math.abs(s.a - y) <= 3; if (sama || (s.a < y && s.b > y + 4)) { r[s.kol] = kemas(teksItem(s.i, s.r)); const h = xs.findIndex((x) => Math.abs(x - s.r) <= 3.5); if (h - s.kol > 1) lb[s.kol] = h - s.kol; } });
+          const br = Array.from({ length: xs.length - 1 }, (_, i) => r[i] || ""); br.lebar = lb; blok.push({ y, r: [br] }); });
       }
       const lebih = items.filter((_, i) => !guna.has(i));
       if (blok.length) { const grup = []; [...lebih].sort((p, q) => p.y - q.y).forEach((it) => { const l = grup[grup.length - 1]; if (l && Math.abs(l.y - it.y) < it.h * 0.5) l.i.push(it); else grup.push({ y: it.y, i: [it] }); });
         grup.forEach((l) => blok.push({ y: l.y - 4, r: [[kemas(teksItem(l.i))]] }));
         blok.sort((p, q) => p.y - q.y).forEach((b) => baris.push(...b.r)); }
-      else baris.push(...tanpaGarisan(lebih)); }
+      else baris.push(...tanpaGarisan(lebih).map((r) => Object.assign(r, { longgar: true }))); } // longgar: kedudukan lajur tidak pasti
     return { baris, imbasan: huruf < 25 * doc.numPages };
   }
 
@@ -322,9 +325,89 @@ globalThis.DocRead = (() => {
       return { hari_ke: h.minggu || penuh.some((y, j) => j !== i && y.ke === h.ke) ? i + 1 : h.ke || i + 1, tarikh: h.tarikh, fasa: h.fasa, aktiviti: a }; }); hasil.tinggal = tinggal; return hasil;
   }
 
-  // Teka jenis dokumen: takwim atau rancangan harian
-  function teka(baris, tahun) { const r = rancangan(baris, tahun), t = takwim(baris, tahun), akt = r.reduce((n, h) => n + h.aktiviti.filter((a) => a.mula).length, 0);
+  /* ================= 5. JADUAL WAKTU ================= */
+  const HARI7 = [/^(ahad|ahd|sunday|sun)$/i, /^(isnin|isn|monday|mon)$/i, /^(selasa|sel|tuesday|tue)$/i, /^(rabu|rab|wednesday|wed)$/i, /^(khamis|kha|kham|thursday|thu)$/i, /^(jumaat|jum|friday|fri)$/i, /^(sabtu|sab|saturday|sat)$/i];
+  const hariKe = (c) => { const t = rata(c).replace(/[^a-z]/gi, ""); return t ? HARI7.findIndex((re) => re.test(t)) : -1; };
+  const REHAT = /^(rehat|recess|break|r\s*e\s*h\s*a\s*t)\b/i;
+  // "7:00 7:30", "0700-0730" atau "7.00" dalam sel kepala → { mula, tamat }
+  function masaKepala(c) {
+    const s = rata(c); if (!s || /[a-z]{4,}/i.test(s.replace(/pagi|petang|tengah|hari|waktu/gi, ""))) return null;
+    const m = masa(s); if (m?.tamat) return { mula: m.mula, tamat: m.tamat };
+    const j = [...s.matchAll(/(?<!\d)(\d{1,2})[.:](\d{2})(?!\d)/g)].map((x) => jam(x[1], x[2])).filter(Boolean);
+    return j.length >= 2 && j[1] > j[0] ? { mula: j[0], tamat: j[1] } : j.length === 1 ? { mula: j[0], tamat: "" } : null;
+  }
+  const KELAS = /^(?:kelas|tahun|tingkatan|ting\.?|thn\.?)?\s*([1-6])\s*[- ]?\s*([a-z][a-z' ]*)$/i;
+  const namaKelas = (t) => { const m = KELAS.exec(rata(t).replace(/^\(|\)$/g, "")); return m && !/^(pagi|petang|hari|minggu|jam|waktu|min)\b/i.test(m[2]) ? `${m[1]}${m[2].trim().length > 1 ? " " : ""}${m[2].trim()}` : ""; };
+  // isi satu petak → { subjek, kelas, catatan }
+  function petak(teks) {
+    const o = { subjek: "", kelas: "", catatan: "" }, lain = [];
+    for (const g of kemas(teks).split(/\n|\s*[\/|]\s*|(?=\()/).map((x) => x.trim()).filter(Boolean)) {
+      const k = namaKelas(g); if (k) { if (!o.kelas) o.kelas = k; else if (o.kelas !== k) o.kelas += ", " + k; continue; }
+      const m = /^(.*?\S)\s+((?:tahun |ting\.? ?|tingkatan )?[1-6]\s?[a-z][a-z' ]*)$/i.exec(g), k2 = m && !o.kelas && namaKelas(m[2]);
+      if (k2) { o.kelas = k2; lain.push(m[1]); } else lain.push(g);
+    }
+    o.subjek = lain.shift() || ""; o.catatan = lain.join(" · "); return o;
+  }
+  /* baris -> [{ hari (0 = Ahad), mula, tamat, subjek, kelas, guru, catatan }]
+   * Menyokong: hari × masa, masa × hari, jadual induk (guru × masa) dan senarai (masa | subjek/kelas). */
+  function jadual(baris) {
+    const out = [], tinggal = []; let bercantum = false, kolMasa = null, kolHari = null, sen = null, hari = -1, guru = "", kelas = "";
+    const minit = (t) => +t.slice(0, 2) * 60 + +t.slice(3);
+    const tambah = (h, a, b, teks, g) => {
+      const p = petak(teks); if (!p.subjek && !p.kelas) return; if (REHAT.test(p.subjek) || REHAT.test(p.subjek.replace(/\s/g, ""))) return;
+      out.push({ hari: h, mula: a, tamat: b, subjek: p.subjek, kelas: p.kelas || kelas, guru: g ?? guru, catatan: p.catatan }); };
+    baris.forEach((r0, n) => {
+      const r = Array.from(r0, (c) => c || ""), lb = r0.lebar || {}, isi = r.filter(Boolean), semua = rata(isi.join(" ")); if (!isi.length) return;
+      const hk = r.map(hariKe), bilH = hk.filter((x) => x >= 0).length, mk = r.map(masaKepala), bilM = mk.filter(Boolean).length;
+      // kepala masa sebaris
+      if (bilM >= 4 && bilM >= isi.length * 0.4 && !r0.longgar) {
+        if (kolMasa?.baris === n - 1 && kolMasa.k.some((k) => !k.rehat && !k.tamat)) { mk.filter((m) => m && !m.tamat).forEach((m) => { const k = kolMasa.k.find((x) => !x.rehat && !x.tamat && minit(m.mula) - minit(x.mula) > 0 && minit(m.mula) - minit(x.mula) <= 60); if (k) k.tamat = m.mula; }); return; }
+        const k = []; mk.forEach((m, i) => { if (!m || REHAT.test(rata(r[i]))) return; let q = i - 1; while (q > 0 && !r[q] && i - q < 3) q--; k.push({ ...m, i: q >= 0 && /^\d{1,2}$/.test(r[q]) && !mk[q] ? q : i, // nombor waktu dalam sel sebelumnya
+          j: i + (lb[i] || 1) }); });
+        r.forEach((c, i) => REHAT.test(rata(c)) && k.push({ rehat: true, i, j: i + (lb[i] || 1) }));
+        k.sort((a, b) => a.i - b.i); k.forEach((x, y) => { const s = k[y + 1]; if (s) x.j = Math.max(x.j, s.i); if (!x.rehat && !x.tamat && s && !s.rehat && minit(s.mula) - minit(x.mula) <= 90) x.tamat = s.mula; });
+        kolMasa = { k, baris: n }; kolHari = sen = null; return;
+      }
+      // kepala hari sebaris
+      if (bilH >= 3 && !r0.longgar) { kolHari = hk; kolMasa = sen = null; return; }
+      // kepala senarai: MASA | SUBJEK/KELAS ...
+      const cari = (re) => r.findIndex((c) => re.test(rata(c))), km = cari(/^(masa|waktu)$/i), ks = cari(/^(mp|subjek|mata pelajaran|m\/?p)\b/i), kk = cari(/^kelas$/i);
+      if (km >= 0 && (ks >= 0 || kk >= 0) && isi.length >= 2) { sen = { km, ks, kk, kh: cari(/^hari$/i), kg: cari(/^(nama )?guru/i) }; kolMasa = kolHari = null; return; }
+      // tajuk: HARI, NAMA GURU, KELAS
+      if (isi.length <= 2 && !mk.some((m) => m?.tamat)) {
+        const h = hariKe(semua.replace(/^hari\s*:?/i, "")); if (h >= 0) { hari = h; return; }
+        const g = /\b(?:nama\s+)?guru\s*:\s*(.+)$/i.exec(semua); if (g && !/kelas/i.test(semua.slice(0, g.index))) { guru = rata(g[1]); return; }
+        const k = /\bkelas\s*:?\s*([1-6]\s*[a-z][a-z ]*)$/i.exec(semua) || (!kolMasa && !kolHari && /^\s*([1-6]\s*[a-z]+)$/i.exec(semua)); if (k) { kelas = namaKelas(k[1]); return; }
+        if (!kolMasa && !kolHari && !sen) return;
+      }
+      if (kolMasa) {
+        const ih = hk.findIndex((x) => x >= 0), awal = kolMasa.k[0].i; let h = hari, g = guru;
+        if (ih >= 0 && ih <= awal) h = hk[ih]; else { const nama = rata(r.slice(0, awal).find(Boolean) || ""); if (nama && hari >= 0) g = nama; else if (h < 0) { tinggal.push(semua); return; } }
+        if (h < 0 || r0.longgar) { tinggal.push(semua); return; }
+        const sel = []; r.forEach((c, i) => c && i >= awal && i !== ih && sel.push({ c, i, j: i + (lb[i] || 1) }));
+        for (let y = 0; y < sel.length - 1; y++) if (sel[y + 1].i - sel[y].j <= 1 && !/\n/.test(sel[y].c) && !namaKelas(sel[y].c) && !petak(sel[y].c).kelas && namaKelas(sel[y + 1].c)) { sel[y].c += "\n" + sel[y + 1].c; sel[y].j = sel[y + 1].j; sel.splice(y + 1, 1); } // subjek dan kelas dalam dua sel bersebelahan
+        for (const x of sel) { const w = kolMasa.k.filter((k) => { const t = Math.min(x.j, k.j) - Math.max(x.i, k.i); return t > 0 && (t >= (k.j - k.i) / 2 || t >= (x.j - x.i) / 2); }).filter((k) => !k.rehat && k.tamat);
+          if (w.length > 1) bercantum = true; if (w.length) tambah(h, w[0].mula, w[w.length - 1].tamat, x.c, g); else if (!REHAT.test(rata(x.c))) tinggal.push(rata(x.c)); }
+        return;
+      }
+      if (kolHari) { const im = mk.findIndex((m) => m?.tamat); if (im < 0) { if (isi.length > 1) tinggal.push(semua); return; }
+        const lain = r.map((c, i) => [c, i]).filter(([c, i]) => c && i !== im && !/^\d{1,2}$/.test(c)); if (lain.length === 1 && (lb[lain[0][1]] || 1) > 2) { if (!REHAT.test(rata(lain[0][0]))) kolHari.forEach((h) => h >= 0 && tambah(h, mk[im].mula, mk[im].tamat, lain[0][0])); return; }
+        lain.forEach(([c, i]) => { if (kolHari[i] >= 0) tambah(kolHari[i], mk[im].mula, mk[im].tamat, c); }); return; }
+      if (sen) { const m = masa(r[sen.km] || ""); if (sen.kh >= 0 && hariKe(r[sen.kh] || "") >= 0) hari = hariKe(r[sen.kh]); if (!m?.tamat || hari < 0) { if (isi.length > 1) tinggal.push(semua); return; }
+        tambah(hari, m.mula, m.tamat, [sen.ks >= 0 && r[sen.ks], sen.kk >= 0 && r[sen.kk]].filter(Boolean).join("\n"), sen.kg >= 0 ? rata(r[sen.kg] || "") : guru); }
+    });
+    // slot sama yang bersambung digabung (cth 7:00–7:30 dan 7:30–8:00), kecuali jika jadual itu sendiri mencantum sel bagi waktu berganda
+    out.sort((a, b) => a.guru.localeCompare(b.guru) || a.hari - b.hari || a.mula.localeCompare(b.mula));
+    const hasil = []; for (const x of out) { const a = hasil[hasil.length - 1]; if (a && !bercantum && ["guru", "hari", "subjek", "kelas", "catatan"].every((k) => a[k] === x[k]) && a.tamat >= x.mula) { if (x.tamat > a.tamat) a.tamat = x.tamat; } else hasil.push(x); }
+    hasil.tinggal = tinggal; return hasil;
+  }
+
+  // Teka jenis dokumen: takwim, rancangan harian atau jadual waktu
+  function teka(baris, tahun) {
+    const j = jadual(baris), tajuk = baris.slice(0, 8).map((x) => rata(x.join(" "))).join(" ");
+    if (j.length >= 3 && !/transisi|orientasi|minggu pertama/i.test(tajuk) && (j.filter((x) => x.kelas).length >= j.length * 0.6 || /jadual (waktu|kelas|guru)|timetable/i.test(tajuk))) return "jadual";
+    const r = rancangan(baris, tahun), t = takwim(baris, tahun), akt = r.reduce((n, h) => n + h.aktiviti.filter((a) => a.mula).length, 0);
     return akt >= 3 && akt >= t.length ? "rancangan" : t.length ? "takwim" : "rancangan"; }
 
-  return { fail, dariTeks, takwim, rancangan, teka, tarikh, masa };
+  return { fail, dariTeks, takwim, rancangan, jadual, teka, tarikh, masa };
 })();
